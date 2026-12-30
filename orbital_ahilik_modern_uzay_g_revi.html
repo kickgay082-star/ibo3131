@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Orbital Ahilik — Meslek Etiği Uzay Görevi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Modern Havacılık / Uzay Tipografisi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        space: {
+                            950: '#04060A',
+                            900: '#080C14',
+                            850: '#0D1320',
+                            800: '#131B2C',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Temel Sıfırlama ve Akıllı Tahta / Mobil Dokunmatik İyileştirmeleri */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #04060A;
+            color: #E2E8F0;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Form elemanlarında metin seçimi ve yazıma izin ver */
+        input, select, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+            touch-action: auto;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* İnce Cam / Havacılık Paneli Efekti */
+        .hud-panel {
+            background: rgba(8, 12, 20, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        .hud-chip {
+            background: rgba(8, 12, 20, 0.68);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Teknik Köşe İşaretleri (Havacılık HUD Detayı) */
+        .corner-frame {
+            position: relative;
+        }
+        .corner-frame::before,
+        .corner-frame::after {
+            content: '';
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            pointer-events: none;
+            border-color: rgba(56, 189, 248, 0.55);
+            border-style: solid;
+        }
+        .corner-frame::before {
+            top: -1px;
+            left: -1px;
+            border-width: 2px 0 0 2px;
+            border-top-left-radius: 14px;
+        }
+        .corner-frame::after {
+            bottom: -1px;
+            right: -1px;
+            border-width: 0 2px 2px 0;
+            border-bottom-right-radius: 14px;
+        }
+
+        /* Çok hafif yüzey tarama çizgisi */
+        .scanline-overlay {
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0) 0px,
+                rgba(255, 255, 255, 0) 3px,
+                rgba(255, 255, 255, 0.012) 4px
+            );
+            pointer-events: none;
+        }
+
+        /* İnce geçişler */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-fade-up {
+            animation: fadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Sabit ve Yüzen Joystick */
+        .joystick-base {
+            background: radial-gradient(circle, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.72) 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.08), 0 12px 32px rgba(0, 0, 0, 0.45);
+        }
+        .joystick-knob {
+            background: radial-gradient(circle at 35% 35%, rgba(226, 232, 240, 0.95), rgba(56, 189, 248, 0.75));
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.45);
+        }
+
+        /* İnce kaydırma çubuğu (modal içi) */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-space-950 text-slate-100">
+
+    <!-- Gerçekçi 4K/DPR Destekli Uzay Canvas'ı -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+    <!-- Hafif Telemetri Yüzey Katmanı -->
+    <div class="scanline-overlay absolute inset-0 z-[1]"></div>
+
+    <!-- Üst Bildirim (Toast) -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none flex flex-col items-center gap-2"></div>
+
+    <!-- ========================================================== -->
+    <!-- 1. GİRİŞ VE KAYIT EKRANI (PILOT ERİŞİM KAPISI)             -->
+    <!-- ========================================================== -->
+    <div id="authScreen" class="absolute inset-0 z-40 flex items-center justify-center p-4 sm:p-6 overflow-y-auto custom-scroll">
+        <!-- Hafif vinyet arka plan -->
+        <div class="fixed inset-0 bg-gradient-to-br from-space-950/80 via-space-950/55 to-slate-900/75 pointer-events-none"></div>
+
+        <div class="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center my-auto animate-fade-up">
+            <!-- Sol Tanıtım Alanı (Modern Minimal Editöryal) -->
+            <div class="lg:col-span-6 space-y-5 text-left px-1">
+                <div class="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-mono tracking-[0.18em] text-sky-400 uppercase">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                    <span>Yörünge Simülasyonu · v2.0</span>
+                </div>
+
+                <div>
+                    <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.05]">
+                        ORBITAL<br>
+                        <span class="text-slate-400 font-medium">AHİLİK</span>
+                    </h1>
+                    <p class="mt-4 text-sm sm:text-base text-slate-400 max-w-md leading-relaxed">
+                        Derin uzay yörüngesinde veri düğümlerine ilerleyin, Meslek Etiği ve Ahilik sorularını çözün ve asteroit kuşağını güvenle geçin.
+                    </p>
+                </div>
+
+                <!-- Sade Teknik Özellikler Satırı -->
+                <div class="grid grid-cols-3 gap-3 pt-2 max-w-md">
+                    <div class="border-t border-white/10 pt-3">
+                        <div class="font-mono text-lg font-semibold text-white">12</div>
+                        <div class="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">Veri Düğümü</div>
+                    </div>
+                    <div class="border-t border-white/10 pt-3">
+                        <div class="font-mono text-lg font-semibold text-white">03</div>
+                        <div class="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">Kontrol Modu</div>
+                    </div>
+                    <div class="border-t border-white/10 pt-3">
+                        <div class="font-mono text-lg font-semibold text-sky-400">60fps</div>
+                        <div class="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">DPR Grafik</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ Giriş / Kayıt Paneli -->
+            <div class="lg:col-span-6 w-full max-w-md lg:ml-auto mx-auto">
+                <div class="hud-panel corner-frame rounded-2xl p-6 sm:p-7">
+                    <!-- Sekme Başlıkları -->
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/10 w-full">
+                            <button id="tabLogin" type="button" class="flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold tracking-wide transition bg-white text-slate-950 shadow-sm cursor-pointer">
+                                Giriş Yap
+                            </button>
+                            <button id="tabRegister" type="button" class="flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold tracking-wide transition text-slate-400 hover:text-white cursor-pointer">
+                                Pilot Kaydı
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hata / Bilgi Kutusu -->
+                    <div id="authError" class="hidden mb-4 px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-2">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <span id="authErrorText">Hata mesajı</span>
+                    </div>
+
+                    <!-- GİRİŞ FORMU -->
+                    <form id="loginForm" class="space-y-4">
+                        <div>
+                            <label for="loginUsername" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Kullanıcı Adı</label>
+                            <div class="relative">
+                                <input id="loginUsername" type="text" autocomplete="username" placeholder="ör. pilot"
+                                    class="w-full h-12 px-4 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 focus:bg-white/[0.06] transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="loginPassword" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Şifre</label>
+                            <div class="relative">
+                                <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••"
+                                    class="w-full h-12 px-4 pr-11 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 focus:bg-white/[0.06] transition">
+                                <button id="toggleLoginPw" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-1 cursor-pointer" title="Şifreyi Göster">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full h-12 mt-2 rounded-xl bg-sky-400 hover:bg-sky-300 active:scale-[0.99] text-slate-950 font-semibold text-sm tracking-wide transition flex items-center justify-center gap-2 cursor-pointer">
+                            <span>Kokpite Bağlan</span>
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                        </button>
+
+                        <!-- Demo Bilgisi -->
+                        <div class="flex items-center justify-between text-[11px] font-mono text-slate-500 pt-1">
+                            <span>Demo: <strong class="text-slate-300">pilot</strong> / <strong class="text-slate-300">1234</strong></span>
+                            <button id="fillDemoBtn" type="button" class="text-sky-400 hover:text-sky-300 underline underline-offset-2 cursor-pointer">Otomatik Doldur</button>
+                        </div>
+                    </form>
+
+                    <!-- KAYIT FORMU -->
+                    <form id="registerForm" class="hidden space-y-3.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="regName" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Ad Soyad</label>
+                                <input id="regName" type="text" placeholder="ör. Deniz Kaya"
+                                    class="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 transition">
+                            </div>
+                            <div>
+                                <label for="regClass" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Sınıf / Grup</label>
+                                <input id="regClass" type="text" placeholder="ör. 10-A"
+                                    class="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="regUsername" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Kullanıcı Adı</label>
+                            <input id="regUsername" type="text" placeholder="ör. dkaya"
+                                class="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 transition">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="regPassword" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Şifre</label>
+                                <input id="regPassword" type="password" placeholder="En az 4 hane"
+                                    class="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 transition">
+                            </div>
+                            <div>
+                                <label for="regPassword2" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Şifre Tekrar</label>
+                                <input id="regPassword2" type="password" placeholder="Tekrar yazın"
+                                    class="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-sky-400/70 transition">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full h-12 mt-1 rounded-xl bg-white hover:bg-slate-200 active:scale-[0.99] text-slate-950 font-semibold text-sm tracking-wide transition flex items-center justify-center gap-2 cursor-pointer">
+                            <span>Pilot Hesabı Oluştur</span>
+                        </button>
+                    </form>
+
+                    <!-- Sınıf / Akıllı Tahta İçin Hızlı Misafir Girişi -->
+                    <div class="mt-5 pt-5 border-t border-white/10">
+                        <button id="guestBtn" type="button" class="w-full h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <span>Misafir Pilot olarak devam et</span>
+                        </button>
+                        <p class="text-[10px] font-mono text-center text-slate-600 mt-3 tracking-wide">
+                            Oturum verileri bu tarayıcı oturumu boyunca bellekte tutulur.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 2. GÖREV BRİFİNGİ / HANGAR EKRANI (GİRİŞ SONRASI)         -->
+    <!-- ========================================================== -->
+    <div id="briefingScreen" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 sm:p-6 overflow-y-auto custom-scroll">
+        <div class="fixed inset-0 bg-space-950/55 pointer-events-none"></div>
+
+        <div class="relative z-10 w-full max-w-3xl hud-panel corner-frame rounded-2xl p-5 sm:p-8 animate-fade-up my-auto">
+            <!-- Üst Pilot Bilgisi ve Çıkış -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/10">
+                <div class="flex items-center gap-3.5">
+                    <div id="briefAvatar" class="w-11 h-11 rounded-xl bg-sky-400/15 border border-sky-400/35 flex items-center justify-center font-display font-bold text-sky-300 text-base">
+                        P
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="briefPilotName" class="font-display font-semibold text-white text-base sm:text-lg leading-tight">Pilot</span>
+                            <span id="briefPilotClass" class="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 text-slate-300">10-A</span>
+                        </div>
+                        <div class="text-xs text-slate-400 font-mono mt-0.5">
+                            En iyi: <span id="briefBestScore" class="text-sky-400 font-semibold">0</span> · Görev: <span id="briefMissionCount" class="text-slate-200">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="openLeaderboardBtn" type="button" class="h-10 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-200 flex items-center gap-2 transition cursor-pointer">
+                        <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                        <span>Sıralama</span>
+                    </button>
+                    <button id="briefFullscreenBtn" type="button" class="h-10 w-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer" title="Tam Ekran">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                    </button>
+                    <button id="logoutBtn" type="button" class="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/10 hover:border-rose-500/35 text-xs font-medium text-slate-300 hover:text-rose-300 flex items-center gap-2 transition cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        <span class="hidden sm:inline">Çıkış</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Başlık ve Görev Özeti -->
+            <div class="py-5">
+                <div class="text-[11px] font-mono uppercase tracking-[0.2em] text-sky-400 mb-1">Görev Parametreleri · Meslek Etiği ve Ahilik</div>
+                <h2 class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">Uçuş Yapılandırması</h2>
+                <p class="text-sm text-slate-400 mt-1">
+                    Akıllı tahta, tablet veya bilgisayar için size en rahat gelen kontrol yöntemini seçin. Uçuş sırasında da değiştirebilirsiniz.
+                </p>
+            </div>
+
+            <!-- Akıllı Tahta Uyumlu Kontrol Modu Seçimi -->
+            <div class="space-y-4">
+                <div>
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">Kontrol Sistemi</div>
+                    <div id="controlModeGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <!-- Mod 1: Otopilot (Akıllı Tahta Tıkla/İlerle) -->
+                        <button type="button" data-mode="waypoint" class="ctrl-mode-btn text-left p-4 rounded-xl border transition cursor-pointer">
+                            <div class="flex items-center justify-between mb-2">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg>
+                                <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-400/15 text-sky-300">Tahta</span>
+                            </div>
+                            <div class="font-display font-semibold text-sm text-white">Hedef Takibi</div>
+                            <div class="text-[11px] text-slate-400 mt-1 leading-snug">Herhangi bir noktaya veya soru düğümüne dokunun, araç otomatik ilerlesin.</div>
+                        </button>
+
+                        <!-- Mod 2: Yüzen Kumanda (Geniş Ekran İçin) -->
+                        <button type="button" data-mode="floating" class="ctrl-mode-btn text-left p-4 rounded-xl border transition cursor-pointer">
+                            <div class="flex items-center justify-between mb-2">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="4"/></svg>
+                                <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-slate-300">Ergonomik</span>
+                            </div>
+                            <div class="font-display font-semibold text-sm text-white">Yüzen Kumanda</div>
+                            <div class="text-[11px] text-slate-400 mt-1 leading-snug">Ekranda durduğunuz yere dokunup sürükleyin; kolunuzu uzatmadan yön verin.</div>
+                        </button>
+
+                        <!-- Mod 3: Sabit Tek El Joystick -->
+                        <button type="button" data-mode="fixed" class="ctrl-mode-btn text-left p-4 rounded-xl border transition cursor-pointer">
+                            <div class="flex items-center justify-between mb-2">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="8"/><circle cx="12" cy="12" r="3.5"/></svg>
+                                <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-slate-300">Tek El</span>
+                            </div>
+                            <div class="font-display font-semibold text-sm text-white">Sabit Joystick</div>
+                            <div class="text-[11px] text-slate-400 mt-1 leading-snug">Tek tarafta büyük sabit kumanda. Sol veya sağ el tercihi değiştirilebilir.</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alt Ayarlar Satırı: Joystick Tarafı & Hız Profili -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Kumanda Konumu</div>
+                            <div class="text-xs text-slate-300 mt-0.5">Tahtanın hangi kenarındasınız?</div>
+                        </div>
+                        <div class="inline-flex p-1 rounded-lg bg-space-950/80 border border-white/10 shrink-0">
+                            <button type="button" data-side="left" class="side-btn px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">Sol</button>
+                            <button type="button" data-side="right" class="side-btn px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">Sağ</button>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Uçuş Hızı</div>
+                            <div class="text-xs text-slate-300 mt-0.5">Sınıfça rahat oyun için “Yavaş”</div>
+                        </div>
+                        <div class="inline-flex p-1 rounded-lg bg-space-950/80 border border-white/10 shrink-0">
+                            <button type="button" data-speed="slow" class="speed-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">Yavaş</button>
+                            <button type="button" data-speed="normal" class="speed-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">Normal</button>
+                            <button type="button" data-speed="fast" class="speed-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">Hızlı</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Başlat Butonu ve Kısa Klavye Notu -->
+            <div class="mt-6 flex flex-col sm:flex-row items-center gap-3">
+                <button id="launchBtn" type="button" class="w-full sm:flex-1 h-14 rounded-xl bg-sky-400 hover:bg-sky-300 active:scale-[0.99] text-slate-950 font-display font-bold text-base tracking-wider uppercase transition flex items-center justify-center gap-2.5 shadow-[0_0_30px_rgba(56,189,248,0.22)] cursor-pointer">
+                    <span>Görevi Başlat</span>
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                </button>
+                <div class="text-[11px] font-mono text-slate-500 sm:text-right shrink-0">
+                    Bilgisayar: <span class="text-slate-300">WASD / Oklar</span><br class="hidden sm:inline">
+                    <span class="sm:hidden"> · </span>Soru Şıkları: <span class="text-slate-300">1-4</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 3. OYUN İÇİ ÜST TELEMETRİ PANELİ (HUD)                    -->
+    <!-- ========================================================== -->
+    <div id="hud" class="hidden absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-start justify-between gap-2 pointer-events-none">
+        <!-- Sol Telemetri: Pilot, Skor, Düğüm, Kalkan -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <!-- Skor -->
+            <div class="hud-chip rounded-xl px-3.5 py-2 flex items-center gap-3">
+                <div>
+                    <div class="text-[9px] font-mono uppercase tracking-[0.18em] text-slate-500 leading-none">Skor</div>
+                    <div id="scoreText" class="font-mono text-lg sm:text-xl font-bold text-white leading-tight mt-0.5">0000</div>
+                </div>
+                <div class="h-6 w-px bg-white/10"></div>
+                <div>
+                    <div class="text-[9px] font-mono uppercase tracking-[0.18em] text-slate-500 leading-none">Düğüm</div>
+                    <div id="quizCountText" class="font-mono text-lg sm:text-xl font-bold text-sky-400 leading-tight mt-0.5">0/12</div>
+                </div>
+            </div>
+
+            <!-- Gövde Bütünlüğü (Can Çubukları) -->
+            <div class="hud-chip rounded-xl px-3.5 py-2.5 flex items-center gap-2" title="Gövde Bütünlüğü">
+                <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <div id="integrityBars" class="flex items-center gap-1.5">
+                    <!-- JS ile 3 bar olarak doldurulacak -->
+                </div>
+            </div>
+
+            <!-- Aktif Pilot Etiketi (masaüstü / tahta) -->
+            <div class="hidden md:flex hud-chip rounded-xl px-3 py-2 items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span id="hudPilotLabel" class="font-mono text-xs text-slate-300">PILOT</span>
+            </div>
+        </div>
+
+        <!-- Sağ Kontroller: Mod Değişimi, Duraklat, Tam Ekran, Ses -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button id="quickModeBtn" type="button" class="hud-chip h-11 px-3 rounded-xl hover:bg-white/10 text-xs font-mono text-slate-200 flex items-center gap-2 transition cursor-pointer" title="Kontrol Modunu Değiştir">
+                <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="quickModeLabel" class="hidden sm:inline">HEDEF</span>
+            </button>
+
+            <button id="pauseBtn" type="button" class="hud-chip h-11 w-11 rounded-xl hover:bg-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer" title="Duraklat (P)">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+
+            <button id="fullscreenBtn" type="button" class="hud-chip h-11 w-11 rounded-xl hover:bg-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer" title="Tam Ekran">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+
+            <button id="soundToggleBtn" type="button" class="hud-chip h-11 w-11 rounded-xl hover:bg-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer" title="Sesi Aç / Kapat">
+                <svg id="soundIconOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg id="soundIconOff" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Aktif Kalkan Telemetri Çubuğu -->
+    <div id="shieldIndicator" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+        <div class="hud-chip rounded-full px-4 py-1.5 flex items-center gap-2.5 border-sky-400/40">
+            <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            <span class="font-mono text-[11px] uppercase tracking-wider text-sky-300">Saptırıcı Kalkan</span>
+            <span id="shieldTimeText" class="font-mono text-xs font-bold text-white">5.0s</span>
+            <div class="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div id="shieldProgressBar" class="h-full bg-sky-400 transition-none" style="width: 100%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kısa İpucu Etiketi (Alt Orta - Dokunma Moduna Göre) -->
+    <div id="controlHintBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+        <div class="px-3.5 py-1 rounded-full bg-space-950/60 border border-white/10 backdrop-blur-md text-[11px] font-mono text-slate-400 tracking-wide whitespace-nowrap">
+            Hedef için ekrana veya soru düğümüne dokunun
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 4. AKILLI TAHTA / MOBİL ERGONOMİK SABİT JOYSTICK           -->
+    <!-- ========================================================== -->
+    <div id="fixedJoystickWrap" class="hidden fixed bottom-8 z-20 flex flex-col items-center gap-2.5 left-8">
+        <!-- Taraf Değiştirme ve Bilgi -->
+        <button id="swapSideBtn" type="button" class="hud-chip px-3 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5 cursor-pointer" title="Kumandayı Diğer Kenara Taşı">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span>Diğer Tarafa Al</span>
+        </button>
+
+        <!-- Büyük Hassas Analog Kumanda -->
+        <div id="fixedJoystickBase" class="joystick-base relative w-36 h-36 sm:w-40 sm:h-40 rounded-full flex items-center justify-center touch-none cursor-grab active:cursor-grabbing">
+            <!-- İnce yön kılavuz çizgileri -->
+            <div class="absolute inset-4 rounded-full border border-white/[0.06] pointer-events-none"></div>
+            <div class="absolute top-2.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white/30 pointer-events-none"></div>
+            <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white/30 pointer-events-none"></div>
+            <div class="absolute left-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white/30 pointer-events-none"></div>
+            <div class="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white/30 pointer-events-none"></div>
+
+            <!-- Hareketli Joystick Topuzu -->
+            <div id="fixedJoystickKnob" class="joystick-knob w-14 h-14 sm:w-16 sm:h-16 rounded-full pointer-events-none transition-transform duration-75"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 5. DURAKLATMA MENÜSÜ                                       -->
+    <!-- ========================================================== -->
+    <div id="pauseModal" class="hidden fixed inset-0 z-40 bg-space-950/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="hud-panel corner-frame rounded-2xl p-6 sm:p-7 w-full max-w-sm animate-fade-up space-y-5">
+            <div class="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                    <div class="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400">Sistem Beklemede</div>
+                    <h3 class="font-display text-2xl font-bold text-white mt-0.5">Uçuş Duraklatıldı</h3>
+                </div>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Kontrol Modu</div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-mode="waypoint" class="pause-mode-btn py-2 px-2 rounded-lg text-[11px] font-medium border transition cursor-pointer">Hedef</button>
+                        <button type="button" data-mode="floating" class="pause-mode-btn py-2 px-2 rounded-lg text-[11px] font-medium border transition cursor-pointer">Yüzen</button>
+                        <button type="button" data-mode="fixed" class="pause-mode-btn py-2 px-2 rounded-lg text-[11px] font-medium border transition cursor-pointer">Sabit</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2.5 pt-2">
+                <button id="resumeBtn" type="button" class="w-full h-12 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm tracking-wide transition cursor-pointer">
+                    Uçuşa Devam Et
+                </button>
+                <button id="pauseRestartBtn" type="button" class="w-full h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-slate-200 font-medium text-sm transition cursor-pointer">
+                    Görevi Baştan Başlat
+                </button>
+                <button id="pauseBriefingBtn" type="button" class="w-full h-11 rounded-xl bg-transparent hover:bg-white/[0.05] text-slate-400 hover:text-white text-xs font-medium transition cursor-pointer">
+                    Görev Brifingine Dön
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 6. VERİ DÜĞÜMÜ / SORU MODALI (AKILLI TAHTA OPTİMİZE)      -->
+    <!-- ========================================================== -->
+    <div id="quizModal" class="hidden fixed inset-0 z-50 bg-space-950/80 backdrop-blur-lg flex items-center justify-center p-4 sm:p-6 overflow-y-auto custom-scroll">
+        <div class="hud-panel corner-frame rounded-2xl p-5 sm:p-8 w-full max-w-2xl animate-fade-up my-auto">
+            <!-- Üst Bilgi Satırı -->
+            <div class="flex items-center justify-between gap-2 pb-4 border-b border-white/10 mb-5">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                    <span id="quizCategory" class="font-mono text-xs uppercase tracking-[0.16em] text-sky-400">Ahilik</span>
+                </div>
+                <span id="quizNodeBadge" class="font-mono text-xs text-slate-400">DÜĞÜM 01 / 12</span>
+            </div>
+
+            <!-- Soru Metni (Uzak sıradan okunabilir büyük punto) -->
+            <h2 id="quizQuestion" class="font-display text-xl sm:text-2xl lg:text-[26px] font-semibold text-white leading-snug mb-6">
+                Soru metni yükleniyor...
+            </h2>
+
+            <!-- 4 Şık (Tablet / Akıllı Tahta İçin Geniş 2x2 Izgara) -->
+            <div id="quizOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <!-- Seçenekler JS ile doldurulacak -->
+            </div>
+
+            <!-- Cevap Sonrası Açıklama Kutusu -->
+            <div id="quizFeedback" class="hidden rounded-xl p-4 mb-5 border text-sm leading-relaxed">
+                <div id="quizFeedbackTitle" class="font-semibold mb-1"></div>
+                <div id="quizFeedbackNote" class="text-xs sm:text-sm opacity-90"></div>
+            </div>
+
+            <!-- Alt Satır: Devam Butonu ve Klavye Kısayolu -->
+            <div class="flex items-center justify-between gap-3">
+                <span class="hidden sm:inline font-mono text-[11px] text-slate-500">Kısayol: 1-4 veya A-D · Devam: Enter</span>
+                <button id="continueBtn" type="button" class="hidden w-full sm:w-auto sm:ml-auto h-12 px-7 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm tracking-wide transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>Uçuşa Devam Et</span>
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 7. SINIF SIRALAMASI (OTURUM SKOR TABLOSU)                  -->
+    <!-- ========================================================== -->
+    <div id="leaderboardModal" class="hidden fixed inset-0 z-50 bg-space-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="hud-panel corner-frame rounded-2xl p-6 w-full max-w-lg animate-fade-up">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
+                <div>
+                    <div class="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400">Oturum Telemetrisi</div>
+                    <h3 class="font-display text-xl font-bold text-white mt-0.5">Pilot Sıralaması</h3>
+                </div>
+                <button id="closeLeaderboardBtn" type="button" class="w-9 h-9 rounded-lg bg-white/[0.05] hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div id="leaderboardList" class="space-y-2 max-h-72 overflow-y-auto custom-scroll pr-1">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 8. GÖREV SONU / RAPOR EKRANI                               -->
+    <!-- ========================================================== -->
+    <div id="gameOverScreen" class="hidden fixed inset-0 z-40 bg-space-950/80 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="hud-panel corner-frame rounded-2xl p-6 sm:p-8 w-full max-w-md text-center animate-fade-up">
+            <div id="endStatusTag" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.18em] mb-4 border">
+                GÖREV RAPORU
+            </div>
+            <h2 id="endTitle" class="font-display text-2xl sm:text-3xl font-bold text-white mb-1.5">Görev Tamamlandı</h2>
+            <p id="endSubtitle" class="text-sm text-slate-400 mb-6">Yörünge raporu kaydedildi.</p>
+
+            <!-- Metrikler -->
+            <div class="grid grid-cols-3 gap-2.5 mb-5">
+                <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                    <div class="text-[10px] font-mono uppercase text-slate-500">Skor</div>
+                    <div id="finalScore" class="font-mono text-xl font-bold text-white mt-0.5">0</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                    <div class="text-[10px] font-mono uppercase text-slate-500">Doğru</div>
+                    <div id="finalQuiz" class="font-mono text-xl font-bold text-sky-400 mt-0.5">0/12</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                    <div class="text-[10px] font-mono uppercase text-slate-500">Unvan</div>
+                    <div id="finalRank" class="font-display text-sm font-bold text-amber-400 mt-1.5 leading-none">Çırak</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="restartBtn" type="button" class="w-full h-12 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm tracking-wide transition cursor-pointer">
+                    Tekrar Göreve Çık
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="endBriefingBtn" type="button" class="h-11 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium transition cursor-pointer">
+                        Brifing & Sıralama
+                    </button>
+                    <button id="endSwitchPilotBtn" type="button" class="h-11 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/10 text-slate-300 hover:text-rose-300 text-xs font-medium transition cursor-pointer">
+                        Pilot Değiştir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================
+         * ORBITAL AHİLİK — MODERN UZAY SİMÜLASYONU
+         * Tüm hesap, oturum ve kontrol mantığı tek dosyada bellekte çalışır.
+         * ============================================================
+         */
+
+        // ------------------------------------------------------------
+        // 1. SES SENTEZLEYİCİ (HARİCİ DOSYA YOK, WEB AUDIO API)
+        // ------------------------------------------------------------
+        const sound = {
+            ctx: null,
+            muted: false,
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) this.ctx = new AudioCtx();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                } catch (err) {
+                    console.warn('Ses motoru başlatılamadı:', err);
+                }
+            },
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            },
+            playTone(freq, type, duration, vol = 0.06, slideTo = null) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            },
+            click() {
+                this.playTone(540, 'sine', 0.05, 0.03, 720);
+            },
+            collectShard() {
+                this.playTone(680, 'triangle', 0.08, 0.05, 1020);
+                setTimeout(() => this.playTone(1040, 'sine', 0.14, 0.05), 45);
+            },
+            beaconLock() {
+                this.playTone(440, 'sine', 0.14, 0.07, 660);
+                setTimeout(() => this.playTone(660, 'triangle', 0.22, 0.06), 70);
+            },
+            correct() {
+                this.playTone(523.25, 'sine', 0.14, 0.07);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.14, 0.07), 90);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.28, 0.08), 180);
+            },
+            wrong() {
+                this.playTone(210, 'sawtooth', 0.18, 0.045, 150);
+                setTimeout(() => this.playTone(145, 'sawtooth', 0.26, 0.045, 110), 110);
+            },
+            impact() {
+                this.playTone(140, 'sawtooth', 0.22, 0.08, 42);
+                this.playTone(90, 'triangle', 0.28, 0.09, 30);
+            },
+            shieldBreak() {
+                this.playTone(320, 'triangle', 0.1, 0.06, 880);
+                setTimeout(() => this.playTone(180, 'sine', 0.16, 0.05, 80), 40);
+            }
+        };
+
+        // ------------------------------------------------------------
+        // 2. MESLEK ETİĞİ VE AHİLİK SORU BANKASI (12 DÜĞÜM)
+        // ------------------------------------------------------------
+        const quizDatabase = [
+            {
+                cat: "Ahilik Tarihi",
+                q: "Ahilik teşkilatının kurucusu kimdir?",
+                options: ["Ahi Evran", "Yunus Emre", "Mevlana", "Hacı Bektaş-ı Veli"],
+                answer: 0,
+                info: "Ahi Evran (Nasirüddin Mahmud), 13. yüzyılda Anadolu'da esnaf ve sanatkârları ahlaki ve mesleki ilkeler etrafında örgütlemiştir."
+            },
+            {
+                cat: "Ahilik Kuralları",
+                q: "Ahilikte esnafın uyması gereken ahlak ve ticaret kurallarını içeren belgelere ne ad verilir?",
+                options: ["Fütüvvetname", "Seyahatname", "Siyasetname", "Divan"],
+                answer: 0,
+                info: "Fütüvvetnameler; dürüstlük, cömertlik, usta-çırak ilişkisi ve ticaret adabını tanımlayan yazılı kural kitaplarıdır."
+            },
+            {
+                cat: "Mesleki Eğitim",
+                q: "Ahilik teşkilatında mesleki eğitim kademeleri (sıralaması) aşağıdakilerden hangisidir?",
+                options: ["Yamak - Çırak - Kalfa - Usta", "Çırak - Yamak - Usta - Kalfa", "Kalfa - Çırak - Yamak - Usta", "Öğrenci - Kalfa - Çırak - Usta"],
+                answer: 0,
+                info: "Eğitim yamaklıkla başlar; sabır ve liyakatle çıraklık, kalfalık ve son olarak icazet (şed kuşanma) ile ustalık kademesine ulaşılır."
+            },
+            {
+                cat: "Ahilik İlkeleri",
+                q: "Aşağıdakilerden hangisi Ahiliğin temel ilkelerinden biri DEĞİLDİR?",
+                options: ["Haksız rekabet ve stokçuluk yapmak", "Dürüst ve güvenilir olmak", "Müşteriye güler yüzlü davranmak", "Cömert ve yardımsever olmak"],
+                answer: 0,
+                info: "Stokçuluk (ihtikâr) ve haksız rekabet, Ahiliğin adalet ve kamu yararını koruyan ticaret ahlakına tamamen aykırıdır."
+            },
+            {
+                cat: "Meslek Etiği",
+                q: "Bir esnafın, sattığı malın ayıplı veya kusurlu olduğunu müşteriye söylemeden satması neye aykırıdır?",
+                options: ["Meslek etiğine", "Kâr marjına", "Pazarlamaya", "Seri üretime"],
+                answer: 0,
+                info: "Ürün kusurunu gizlemek dürüstlük ve şeffaflık ilkesini zedeleyerek tüketici hakkının ihlali anlamına gelir."
+            },
+            {
+                cat: "Ahilik Tarihi",
+                q: "Ahi Evran'ın eşi Fatma Bacı tarafından kurulan, kadınların mesleki ve ahlaki eğitimini amaçlayan teşkilat hangisidir?",
+                options: ["Bacıyan-ı Rum", "Gaziyan-ı Rum", "Abdalan-ı Rum", "Ahiyan-ı Rum"],
+                answer: 0,
+                info: "Bacıyan-ı Rum (Anadolu Kadınları Birliği), kadınların üretim, eğitim ve toplumsal dayanışmada aktif rol aldığı öncü kurumdur."
+            },
+            {
+                cat: "Ahilik Kültürü",
+                q: "Ahilikteki \"pabucu dama atılmak\" deyimi neyi ifade eder?",
+                options: ["Kalitesiz mal üreten esnafın cezalandırılmasını", "Yeni çırak alınmasını", "Dükkanın büyütülmesini", "Ustaya ödül verilmesini"],
+                answer: 0,
+                info: "Standartlara uymayan kusurlu ayakkabılar teşhir edilmek üzere dükkânın damına atılır ve esnaf mesleki itibardan mahrum bırakılırdı."
+            },
+            {
+                cat: "Meslek Etiği",
+                q: "\"İşini en iyi, en doğru ve hatasız şekilde yapma\" anlayışı hangi kavramla doğrudan ilişkilidir?",
+                options: ["Mesleki sorumluluk ve iş ahlakı", "Bencillik", "Tekelleşme", "İhmalkârlık"],
+                answer: 0,
+                info: "Kaliteli ve özenli üretim, hem mesleğe saygının hem de toplumsal güvenin temel şartıdır."
+            },
+            {
+                cat: "Ahilik İlkeleri",
+                q: "Ahilikteki \"eline, beline, diline sahip ol\" öğüdünde \"diline sahip ol\" ilkesi neyi vurgular?",
+                options: ["Yalan söylememeyi ve dedikodu yapmamayı", "Çok fazla konuşmayı", "Müşteriyi övmeyi", "Pazarlık etmemeyi"],
+                answer: 0,
+                info: "Doğru sözlü olmak, yalandan, iftiradan ve kırıcı ifadelerden uzak durmak güvenilir bir çalışma ortamı sağlar."
+            },
+            {
+                cat: "Meslek Etiği",
+                q: "Bir çalışanın iş yerindeki ticari sırları veya müşteri bilgilerini rakiplerle paylaşması hangi etik ilkenin ihlalidir?",
+                options: ["Gizlilik ve güvenilirlik", "Nezaket", "Dakiklik", "Estetik"],
+                answer: 0,
+                info: "Kurum ve müşteri verilerinin korunması, mesleki etik kodlarının en kritik sorumluluklarından biridir."
+            },
+            {
+                cat: "Meslek Etiği",
+                q: "Aşağıdakilerden hangisi meslek etiğinin topluma sağladığı faydalardan biridir?",
+                options: ["Toplumsal güvenin ve adaletin artması", "Kalitesiz üretimin yaygınlaşması", "Tüketici haklarının yok sayılması", "Çalışan haklarının kısıtlanması"],
+                answer: 0,
+                info: "Etik ilkeler yaygınlaştığında ticarette dürüstlük artar, hakkaniyetli rekabet ve toplumsal huzur güçlenir."
+            },
+            {
+                cat: "Ahilik Sistemi",
+                q: "Ahilikte esnafların ortak bir sandıkta para biriktirip ihtiyacı olan veya iş kurmak isteyen üyelere destek vermesi hangi sistemdir?",
+                options: ["Orta Sandığı (Esnaf Sandığı)", "Vergi Dairesi", "Gümrük Sistemi", "İltizam Sistemi"],
+                answer: 0,
+                info: "Orta Sandığı, sosyal güvenlik ve dayanışma işlevi görerek üyelerine faizsiz destek ve güvence sağlardı."
+            }
+        ];
+
+        // ------------------------------------------------------------
+        // 3. BELLEK İÇİ PİLOT GİRİŞ / KAYIT VE SIRALAMA SİSTEMİ
+        // (Güvenli: localStorage veya harici servis kullanılmaz)
+        // ------------------------------------------------------------
+        const authStore = {
+            users: [
+                {
+                    username: 'pilot',
+                    password: '1234',
+                    name: 'Örnek Pilot',
+                    className: '10-A',
+                    bestScore: 640,
+                    bestSolved: 6,
+                    missions: 2,
+                    isGuest: false
+                }
+            ],
+            currentUser: null,
+            login(username, password) {
+                const uKey = username.trim().toLowerCase();
+                if (!uKey || !password) return { ok: false, msg: 'Kullanıcı adı ve şifre alanlarını doldurun.' };
+                const found = this.users.find(u => u.username.toLowerCase() === uKey);
+                if (!found || found.password !== password) {
+                    return { ok: false, msg: 'Kullanıcı adı veya şifre hatalı.' };
+                }
+                this.currentUser = found;
+                return { ok: true, user: found };
+            },
+            register(name, className, username, password, password2) {
+                const cleanName = name.trim();
+                const cleanClass = className.trim() || 'Genel';
+                const cleanUser = username.trim().toLowerCase();
+
+                if (cleanName.length < 2) return { ok: false, msg: 'Lütfen geçerli bir ad soyad girin.' };
+                if (cleanUser.length < 3 || /\s/.test(cleanUser)) return { ok: false, msg: 'Kullanıcı adı en az 3 karakter olmalı ve boşluk içermemeli.' };
+                if (password.length < 4) return { ok: false, msg: 'Şifre en az 4 karakter olmalıdır.' };
+                if (password !== password2) return { ok: false, msg: 'Girilen şifreler birbiriyle eşleşmiyor.' };
+                if (this.users.some(u => u.username.toLowerCase() === cleanUser)) {
+                    return { ok: false, msg: 'Bu kullanıcı adı zaten kayıtlı.' };
+                }
+
+                const newUser = {
+                    username: cleanUser,
+                    password,
+                    name: cleanName,
+                    className: cleanClass,
+                    bestScore: 0,
+                    bestSolved: 0,
+                    missions: 0,
+                    isGuest: false
+                };
+                this.users.push(newUser);
+                this.currentUser = newUser;
+                return { ok: true, user: newUser };
+            },
+            loginGuest() {
+                const guestId = 'misafir_' + (Math.floor(Math.random() * 900) + 100);
+                this.currentUser = {
+                    username: guestId,
+                    password: '',
+                    name: 'Misafir Pilot',
+                    className: 'Sınıf',
+                    bestScore: 0,
+                    bestSolved: 0,
+                    missions: 0,
+                    isGuest: true
+                };
+                return this.currentUser;
+            },
+            logout() {
+                this.currentUser = null;
+            },
+            recordMission(finalScore, solvedCount) {
+                if (!this.currentUser) return;
+                this.currentUser.missions += 1;
+                if (finalScore > this.currentUser.bestScore) {
+                    this.currentUser.bestScore = finalScore;
+                }
+                if (solvedCount > this.currentUser.bestSolved) {
+                    this.currentUser.bestSolved = solvedCount;
+                }
+                // Misafir yüksek skor yaptıysa sıralamada görünsün
+                if (this.currentUser.isGuest && !this.users.includes(this.currentUser) && finalScore > 0) {
+                    this.users.push(this.currentUser);
+                }
+            },
+            getLeaderboard() {
+                return [...this.users]
+                    .sort((a, b) => b.bestScore - a.bestScore || b.bestSolved - a.bestSolved)
+                    .slice(0, 12);
+            }
+        };
+
+        // ------------------------------------------------------------
+        // 4. DOM REFERANSLARI
+        // ------------------------------------------------------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const authScreen = document.getElementById('authScreen');
+        const briefingScreen = document.getElementById('briefingScreen');
+        const hud = document.getElementById('hud');
+        const pauseModal = document.getElementById('pauseModal');
+        const quizModal = document.getElementById('quizModal');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const leaderboardModal = document.getElementById('leaderboardModal');
+        const fixedJoystickWrap = document.getElementById('fixedJoystickWrap');
+        const fixedJoystickBase = document.getElementById('fixedJoystickBase');
+        const fixedJoystickKnob = document.getElementById('fixedJoystickKnob');
+        const controlHintBar = document.getElementById('controlHintBar');
+        const shieldIndicator = document.getElementById('shieldIndicator');
+        const shieldTimeText = document.getElementById('shieldTimeText');
+        const shieldProgressBar = document.getElementById('shieldProgressBar');
+
+        const scoreText = document.getElementById('scoreText');
+        const quizCountText = document.getElementById('quizCountText');
+        const integrityBars = document.getElementById('integrityBars');
+        const hudPilotLabel = document.getElementById('hudPilotLabel');
+        const quickModeLabel = document.getElementById('quickModeLabel');
+
+        // ------------------------------------------------------------
+        // 5. OYUN DURUMU VE KONFİGÜRASYON
+        // ------------------------------------------------------------
+        let gameState = 'AUTH'; // AUTH, BRIEFING, PLAYING, QUIZ, PAUSED, GAMEOVER
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let lastTime = 0;
+
+        // Kullanıcı Ayarları (Akıllı Tahta Dostu Varsayılan: 'waypoint')
+        const settings = {
+            controlMode: 'waypoint', // 'waypoint' | 'floating' | 'fixed'
+            joystickSide: 'left',    // 'left' | 'right'
+            speedPreset: 'slow'      // 'slow' | 'normal' | 'fast'
+        };
+
+        const speedProfiles = {
+            slow:   { baseScroll: 175, shipSpeed: 370, asteroidRate: 3.1, beaconRate: 4.5 },
+            normal: { baseScroll: 235, shipSpeed: 420, asteroidRate: 2.3, beaconRate: 4.2 },
+            fast:   { baseScroll: 300, shipSpeed: 470, asteroidRate: 1.7, beaconRate: 3.9 }
+        };
+
+        let score = 0;
+        let lives = 3;
+        let quizSolved = 0;
+        let quizAttempted = 0;
+        let shieldTimer = 0;
+        const SHIELD_MAX = 5.5;
+        let invulnTimer = 0;
+        let usedQuestions = [];
+        let activeQuestionRef = null;
+        let allQuestionsCompleted = false;
+
+        let beaconTimer = 2.0;
+        let shardTimer = 1.0;
+        let asteroidTimer = 2.4;
+        let screenShake = 0;
+
+        // Uzay Aracı
+        const ship = {
+            x: 160,
+            y: 300,
+            vx: 0,
+            vy: 0,
+            angle: 0,
+            bank: 0,
+            thrusterPhase: 0
+        };
+
+        // Girdi Durumları
+        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, w: false, a: false, s: false, d: false };
+        let waypointTarget = null;     // { x, y, lockedBeaconId? }
+        let floatingJoy = null;        // { pointerId, ox, oy, cx, cy, dx, dy }
+        let fixedJoy = { active: false, pointerId: null, dx: 0, dy: 0 };
+
+        // Sahne Nesneleri
+        let starsBg = [];
+        let dustHaze = [];
+        let beacons = [];
+        let shards = [];
+        let asteroids = [];
+        let particles = [];
+        let floatingTexts = [];
+        let trailPoints = [];
+        let nextBeaconId = 1;
+
+        // ------------------------------------------------------------
+        // 6. YARDIMCI ARAYÜZ FONKSİYONLARI
+        // ------------------------------------------------------------
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'border-white/15 text-slate-100 bg-space-900/90',
+                success: 'border-emerald-400/40 text-emerald-200 bg-emerald-950/90',
+                warn: 'border-amber-400/40 text-amber-200 bg-amber-950/90'
+            };
+            el.className = `px-4 py-2 rounded-full border backdrop-blur-md text-xs font-medium shadow-xl animate-fade-up ${styles[type] || styles.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.transition = 'opacity 0.25s, transform 0.25s';
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-6px)';
+                setTimeout(() => el.remove(), 260);
+            }, 2400);
+        }
+
+        function getAhilikRank(solved, scoreVal) {
+            if (solved >= 11) return 'Ahi Ustası';
+            if (solved >= 8 || scoreVal >= 900) return 'Usta';
+            if (solved >= 5 || scoreVal >= 500) return 'Kalfa';
+            if (solved >= 2) return 'Çırak';
+            return 'Yamak';
+        }
+
+        function syncSettingsUI() {
+            // Briefing mod butonları
+            document.querySelectorAll('.ctrl-mode-btn').forEach(btn => {
+                const active = btn.dataset.mode === settings.controlMode;
+                btn.className = `ctrl-mode-btn text-left p-4 rounded-xl border transition cursor-pointer ${
+                    active
+                        ? 'bg-sky-400/12 border-sky-400/60 text-white shadow-[inset_0_0_24px_rgba(56,189,248,0.08)]'
+                        : 'bg-white/[0.03] border-white/10 text-slate-400 hover:bg-white/[0.06] hover:text-slate-200'
+                }`;
+            });
+
+            // Pause mod butonları
+            document.querySelectorAll('.pause-mode-btn').forEach(btn => {
+                const active = btn.dataset.mode === settings.controlMode;
+                btn.className = `pause-mode-btn py-2 px-2 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                    active
+                        ? 'bg-sky-400 text-slate-950 border-sky-400'
+                        : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/10'
+                }`;
+            });
+
+            // Sol / Sağ butonları
+            document.querySelectorAll('.side-btn').forEach(btn => {
+                const active = btn.dataset.side === settings.joystickSide;
+                btn.className = `side-btn px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+                    active ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'
+                }`;
+            });
+
+            // Hız butonları
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                const active = btn.dataset.speed === settings.speedPreset;
+                btn.className = `speed-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+                    active ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'
+                }`;
+            });
+
+            // HUD etiket ve joystick yerleşimi
+            const modeLabels = { waypoint: 'HEDEF', floating: 'YÜZEN', fixed: 'SABİT' };
+            quickModeLabel.textContent = modeLabels[settings.controlMode];
+
+            fixedJoystickWrap.classList.remove('left-8', 'right-8');
+            if (settings.joystickSide === 'right') {
+                fixedJoystickWrap.classList.add('right-8');
+            } else {
+                fixedJoystickWrap.classList.add('left-8');
+            }
+
+            if (gameState === 'PLAYING' && settings.controlMode === 'fixed') {
+                fixedJoystickWrap.classList.remove('hidden');
+            } else {
+                fixedJoystickWrap.classList.add('hidden');
+            }
+
+            const hintMap = {
+                waypoint: 'Hedef için ekrana veya soru düğümüne dokunun',
+                floating: 'Durduğunuz yerde parmağınızı sürükleyerek yön verin',
+                fixed: 'Sabit kumanda veya klavye ile kontrol edin'
+            };
+            controlHintBar.firstElementChild.textContent = hintMap[settings.controlMode];
+        }
+
+        function updateHUD() {
+            scoreText.textContent = String(score).padStart(4, '0');
+            quizCountText.textContent = `${quizSolved}/${quizDatabase.length}`;
+            integrityBars.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const bar = document.createElement('div');
+                const alive = i < lives;
+                bar.className = `w-5 h-2 rounded-sm transition-all ${
+                    alive
+                        ? (lives === 1 ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]' : 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.45)]')
+                        : 'bg-white/10'
+                }`;
+                integrityBars.appendChild(bar);
+            }
+            if (authStore.currentUser) {
+                hudPilotLabel.textContent = `${authStore.currentUser.name.toUpperCase()} · ${authStore.currentUser.className}`;
+            }
+        }
+
+        function populateBriefing() {
+            const u = authStore.currentUser;
+            if (!u) return;
+            document.getElementById('briefAvatar').textContent = u.name.trim().charAt(0).toUpperCase() || 'P';
+            document.getElementById('briefPilotName').textContent = u.name;
+            document.getElementById('briefPilotClass').textContent = u.className;
+            document.getElementById('briefBestScore').textContent = u.bestScore;
+            document.getElementById('briefMissionCount').textContent = u.missions;
+            syncSettingsUI();
+        }
+
+        function renderLeaderboard() {
+            const list = document.getElementById('leaderboardList');
+            const rows = authStore.getLeaderboard();
+            list.innerHTML = '';
+
+            if (rows.length === 0) {
+                list.innerHTML = '<div class="text-center text-sm text-slate-500 py-8">Henüz görev kaydı bulunmuyor.</div>';
+                return;
+            }
+
+            rows.forEach((p, idx) => {
+                const isMe = authStore.currentUser && p.username === authStore.currentUser.username;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-3 p-3 rounded-xl border ${
+                    isMe ? 'bg-sky-400/10 border-sky-400/40' : 'bg-white/[0.03] border-white/10'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="font-mono text-xs w-6 text-center font-bold ${idx === 0 ? 'text-amber-400' : 'text-slate-500'}">${String(idx + 1).padStart(2, '0')}</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-white truncate">${escapeHtml(p.name)} ${isMe ? '<span class="text-[10px] font-mono text-sky-400 ml-1">(Siz)</span>' : ''}</div>
+                            <div class="text-[11px] font-mono text-slate-400">${escapeHtml(p.className)} · ${getAhilikRank(p.bestSolved, p.bestScore)}</div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="font-mono text-sm font-bold text-white">${p.bestScore}</div>
+                        <div class="font-mono text-[10px] text-slate-400">${p.bestSolved}/12 düğüm</div>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+        }
+
+        // ------------------------------------------------------------
+        // 7. EKRAN BOYUTLANDIRMA & MODERN UZAY SAHNESİ KURULUMU
+        // ------------------------------------------------------------
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            if (starsBg.length === 0) initSpaceScene();
+            ship.x = Math.max(56, Math.min(width - 64, ship.x));
+            ship.y = Math.max(76, Math.min(height - 56, ship.y));
+        }
+        window.addEventListener('resize', resize);
+
+        function initSpaceScene() {
+            starsBg = [];
+            const layers = [
+                { count: 95, r: 0.9, speed: 12, alpha: 0.35 },
+                { count: 55, r: 1.4, speed: 32, alpha: 0.62 },
+                { count: 28, r: 2.0, speed: 74, alpha: 0.9 }
+            ];
+            layers.forEach(layer => {
+                for (let i = 0; i < layer.count; i++) {
+                    const tint = Math.random();
+                    starsBg.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        r: layer.r * (0.7 + Math.random() * 0.6),
+                        speed: layer.speed * (0.8 + Math.random() * 0.4),
+                        alpha: layer.alpha,
+                        phase: Math.random() * Math.PI * 2,
+                        color: tint > 0.84 ? '#bae6fd' : (tint < 0.1 ? '#fed7aa' : '#f1f5f9')
+                    });
+                }
+            });
+
+            dustHaze = [
+                { x: width * 0.18, y: height * 0.28, r: Math.max(width, height) * 0.32, color: 'rgba(15, 38, 68, 0.24)' },
+                { x: width * 0.72, y: height * 0.22, r: Math.max(width, height) * 0.26, color: 'rgba(30, 27, 58, 0.20)' },
+                { x: width * 0.56, y: height * 0.78, r: Math.max(width, height) * 0.34, color: 'rgba(12, 48, 72, 0.22)' }
+            ];
+        }
+
+        // ------------------------------------------------------------
+        // 8. OYUN AKIŞI (BAŞLAT / DURAKLAT / BİTİR)
+        // ------------------------------------------------------------
+        function startGame() {
+            sound.init();
+            sound.click();
+
+            score = 0;
+            lives = 3;
+            quizSolved = 0;
+            quizAttempted = 0;
+            shieldTimer = 0;
+            invulnTimer = 0;
+            usedQuestions = [];
+            allQuestionsCompleted = false;
+            beacons = [];
+            shards = [];
+            asteroids = [];
+            particles = [];
+            floatingTexts = [];
+            trailPoints = [];
+            waypointTarget = null;
+            floatingJoy = null;
+            fixedJoy.active = false;
+            fixedJoy.dx = 0;
+            fixedJoy.dy = 0;
+            fixedJoystickKnob.style.transform = 'translate(0px, 0px)';
+
+            const profile = speedProfiles[settings.speedPreset];
+            beaconTimer = 1.6;
+            shardTimer = 0.7;
+            asteroidTimer = profile.asteroidRate;
+
+            ship.x = Math.min(180, width * 0.22);
+            ship.y = height * 0.5;
+            ship.vx = 0;
+            ship.vy = 0;
+            ship.angle = 0;
+            ship.bank = 0;
+
+            authScreen.classList.add('hidden');
+            briefingScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            pauseModal.classList.add('hidden');
+            quizModal.classList.add('hidden');
+            hud.classList.remove('hidden');
+            controlHintBar.classList.remove('hidden');
+            shieldIndicator.classList.add('hidden');
+
+            gameState = 'PLAYING';
+            updateHUD();
+            syncSettingsUI();
+            lastTime = performance.now();
+        }
+
+        function pauseGame() {
+            if (gameState !== 'PLAYING') return;
+            gameState = 'PAUSED';
+            floatingJoy = null;
+            fixedJoy.active = false;
+            fixedJoy.dx = 0;
+            fixedJoy.dy = 0;
+            fixedJoystickKnob.style.transform = 'translate(0px, 0px)';
+            pauseModal.classList.remove('hidden');
+            fixedJoystickWrap.classList.add('hidden');
+            controlHintBar.classList.add('hidden');
+            syncSettingsUI();
+        }
+
+        function resumeGame() {
+            if (gameState !== 'PAUSED') return;
+            sound.click();
+            pauseModal.classList.add('hidden');
+            gameState = 'PLAYING';
+            controlHintBar.classList.remove('hidden');
+            syncSettingsUI();
+            lastTime = performance.now();
+        }
+
+        function returnToBriefing() {
+            sound.click();
+            gameState = 'BRIEFING';
+            hud.classList.add('hidden');
+            pauseModal.classList.add('hidden');
+            quizModal.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            fixedJoystickWrap.classList.add('hidden');
+            controlHintBar.classList.add('hidden');
+            shieldIndicator.classList.add('hidden');
+            populateBriefing();
+            briefingScreen.classList.remove('hidden');
+        }
+
+        function performLogout() {
+            sound.click();
+            authStore.logout();
+            gameState = 'AUTH';
+            hud.classList.add('hidden');
+            briefingScreen.classList.add('hidden');
+            pauseModal.classList.add('hidden');
+            quizModal.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            fixedJoystickWrap.classList.add('hidden');
+            controlHintBar.classList.add('hidden');
+            shieldIndicator.classList.add('hidden');
+            document.getElementById('loginPassword').value = '';
+            authScreen.classList.remove('hidden');
+            showToast('Oturum kapatıldı.', 'info');
+        }
+
+        function endGame(completed = false) {
+            gameState = 'GAMEOVER';
+            floatingJoy = null;
+            waypointTarget = null;
+            hud.classList.add('hidden');
+            fixedJoystickWrap.classList.add('hidden');
+            controlHintBar.classList.add('hidden');
+            shieldIndicator.classList.add('hidden');
+
+            authStore.recordMission(score, quizSolved);
+
+            const tag = document.getElementById('endStatusTag');
+            const title = document.getElementById('endTitle');
+            const sub = document.getElementById('endSubtitle');
+
+            if (completed) {
+                tag.textContent = 'BAŞARILI · 12/12 VERİ DÜĞÜMÜ';
+                tag.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.18em] mb-4 border border-emerald-400/40 bg-emerald-500/10 text-emerald-300';
+                title.textContent = 'Görev Tamamlandı';
+                sub.textContent = 'Tüm Ahilik ve Meslek Etiği veri düğümleri başarıyla çözümlendi.';
+            } else {
+                tag.textContent = 'BAĞLANTI KESİLDİ';
+                tag.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.18em] mb-4 border border-rose-400/40 bg-rose-500/10 text-rose-300';
+                title.textContent = 'Gövde Hasarı Kritik';
+                sub.textContent = 'Skorunuz oturum sıralamasına kaydedildi. Yeniden deneyebilirsiniz.';
+            }
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalQuiz').textContent = `${quizSolved}/${quizDatabase.length}`;
+            document.getElementById('finalRank').textContent = getAhilikRank(quizSolved, score);
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        // ------------------------------------------------------------
+        // 9. VERİ DÜĞÜMÜ (QUIZ) SİSTEMİ
+        // ------------------------------------------------------------
+        function triggerQuiz() {
+            if (usedQuestions.length >= quizDatabase.length) {
+                endGame(true);
+                return;
+            }
+            gameState = 'QUIZ';
+            floatingJoy = null;
+            waypointTarget = null;
+            fixedJoy.active = false;
+            fixedJoy.dx = 0;
+            fixedJoy.dy = 0;
+            fixedJoystickKnob.style.transform = 'translate(0px, 0px)';
+            fixedJoystickWrap.classList.add('hidden');
+            controlHintBar.classList.add('hidden');
+            sound.beaconLock();
+
+            let qIndex;
+            do {
+                qIndex = Math.floor(Math.random() * quizDatabase.length);
+            } while (usedQuestions.includes(qIndex));
+            usedQuestions.push(qIndex);
+
+            const qData = quizDatabase[qIndex];
+            quizAttempted++;
+
+            document.getElementById('quizCategory').textContent = qData.cat;
+            document.getElementById('quizNodeBadge').textContent = `DÜĞÜM ${String(usedQuestions.length).padStart(2, '0')} / ${quizDatabase.length}`;
+            document.getElementById('quizQuestion').textContent = qData.q;
+
+            // Şıkları karıştır
+            const shuffled = qData.options.map((text, idx) => ({
+                text,
+                isCorrect: idx === qData.answer
+            }));
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            const correctIdx = shuffled.findIndex(o => o.isCorrect);
+
+            const optionsDiv = document.getElementById('quizOptions');
+            optionsDiv.innerHTML = '';
+            const feedbackDiv = document.getElementById('quizFeedback');
+            feedbackDiv.classList.add('hidden');
+            const continueBtn = document.getElementById('continueBtn');
+            continueBtn.classList.add('hidden');
+
+            const letters = ['A', 'B', 'C', 'D'];
+            activeQuestionRef = {
+                answered: false,
+                buttons: [],
+                correctIdx,
+                info: qData.info
+            };
+
+            shuffled.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-left min-h-[60px] p-4 rounded-xl border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] hover:border-sky-400/50 text-slate-100 text-sm sm:text-[15px] font-medium flex items-center gap-3.5 transition cursor-pointer';
+                btn.innerHTML = `
+                    <span class="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/12 font-mono text-xs font-semibold text-sky-300 flex items-center justify-center shrink-0">${letters[idx]}</span>
+                    <span class="leading-snug">${escapeHtml(opt.text)}</span>
+                `;
+                btn.addEventListener('click', () => handleAnswer(idx));
+                optionsDiv.appendChild(btn);
+                activeQuestionRef.buttons.push(btn);
+            });
+
+            quizModal.classList.remove('hidden');
+        }
+
+        function handleAnswer(selectedIdx) {
+            if (!activeQuestionRef || activeQuestionRef.answered) return;
+            activeQuestionRef.answered = true;
+
+            const { buttons, correctIdx, info } = activeQuestionRef;
+            buttons.forEach(b => { b.disabled = true; b.classList.remove('hover:bg-white/[0.09]', 'hover:border-sky-400/50'); });
+
+            const feedbackDiv = document.getElementById('quizFeedback');
+            const feedbackTitle = document.getElementById('quizFeedbackTitle');
+            const feedbackNote = document.getElementById('quizFeedbackNote');
+            const continueBtn = document.getElementById('continueBtn');
+
+            if (selectedIdx === correctIdx) {
+                sound.correct();
+                buttons[selectedIdx].className = 'text-left min-h-[60px] p-4 rounded-xl border border-emerald-400/70 bg-emerald-500/15 text-emerald-100 text-sm sm:text-[15px] font-medium flex items-center gap-3.5';
+                feedbackDiv.className = 'rounded-xl p-4 mb-5 border border-emerald-400/35 bg-emerald-500/10 text-emerald-200 text-sm leading-relaxed';
+                feedbackTitle.textContent = 'Doğru Yanıt · +120 Skor & Saptırıcı Kalkan';
+                score += 120;
+                quizSolved++;
+                shieldTimer = SHIELD_MAX;
+                spawnBurst(ship.x, ship.y, '#38bdf8', 24, 210);
+                addFloatingText(ship.x, ship.y - 34, '+120 / KALKAN', '#38bdf8');
+            } else {
+                sound.wrong();
+                buttons[selectedIdx].className = 'text-left min-h-[60px] p-4 rounded-xl border border-rose-500/70 bg-rose-500/15 text-rose-100 text-sm sm:text-[15px] font-medium flex items-center gap-3.5';
+                buttons[correctIdx].className = 'text-left min-h-[60px] p-4 rounded-xl border border-emerald-400/70 bg-emerald-500/15 text-emerald-100 text-sm sm:text-[15px] font-medium flex items-center gap-3.5';
+                feedbackDiv.className = 'rounded-xl p-4 mb-5 border border-rose-400/35 bg-rose-500/10 text-rose-200 text-sm leading-relaxed';
+                feedbackTitle.textContent = 'Yanlış Yanıt · Gövde Bütünlüğü -1';
+                lives = Math.max(0, lives - 1);
+                addFloatingText(ship.x, ship.y - 34, '-1 BÜTÜNLÜK', '#f43f5e');
+            }
+
+            feedbackNote.textContent = info;
+            feedbackDiv.classList.remove('hidden');
+
+            if (usedQuestions.length >= quizDatabase.length) {
+                allQuestionsCompleted = true;
+                continueBtn.firstElementChild.textContent = 'Görev Raporunu Gör';
+            } else {
+                continueBtn.firstElementChild.textContent = 'Uçuşa Devam Et';
+            }
+
+            continueBtn.classList.remove('hidden');
+            updateHUD();
+        }
+
+        function closeQuizAndContinue() {
+            if (!activeQuestionRef || !activeQuestionRef.answered) return;
+            sound.click();
+            quizModal.classList.add('hidden');
+            activeQuestionRef = null;
+
+            if (lives <= 0) {
+                endGame(false);
+            } else if (allQuestionsCompleted) {
+                endGame(true);
+            } else {
+                gameState = 'PLAYING';
+                controlHintBar.classList.remove('hidden');
+                syncSettingsUI();
+                lastTime = performance.now();
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 10. PARÇACIK VE ASTEROİT ÜRETİMİ
+        // ------------------------------------------------------------
+        function spawnBurst(x, y, color, count = 16, maxSpd = 180) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const s = 35 + Math.random() * maxSpd;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(a) * s,
+                    vy: Math.sin(a) * s,
+                    life: 0.65 + Math.random() * 0.45,
+                    maxLife: 1.0,
+                    size: 1.5 + Math.random() * 2.5,
+                    color
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({ x, y, text, color, life: 1.15 });
+        }
+
+        function createAsteroid() {
+            const radius = 22 + Math.random() * 19;
+            const sides = 9 + Math.floor(Math.random() * 4);
+            const verts = [];
+            for (let i = 0; i < sides; i++) {
+                verts.push({
+                    a: (i / sides) * Math.PI * 2,
+                    d: 0.78 + Math.random() * 0.30
+                });
+            }
+            const craters = [
+                { x: -0.25, y: -0.22, r: 0.19 },
+                { x: 0.28, y: 0.18, r: 0.14 },
+                { x: 0.08, y: -0.34, r: 0.11 }
+            ];
+            return {
+                x: width + 90,
+                y: 88 + Math.random() * (height - 176),
+                radius,
+                angle: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 1.1,
+                speedMult: 0.96 + Math.random() * 0.28,
+                verts,
+                craters
+            };
+        }
+
+        // ------------------------------------------------------------
+        // 11. GÜNCELLEME DÖNGÜSÜ (FİZİK & AKILLI TAHTA KONTROLÜ)
+        // ------------------------------------------------------------
+        function update(dt) {
+            // Arka plan yıldızları giriş / brifing ekranında da yavaşça akar
+            const scrollFactor = (gameState === 'PLAYING')
+                ? (speedProfiles[settings.speedPreset].baseScroll * (shieldTimer > 0 ? 1.4 : 1.0))
+                : 35;
+
+            starsBg.forEach(s => {
+                s.x -= (s.speed * (scrollFactor / 110)) * dt;
+                if (s.x < -6) {
+                    s.x = width + 6;
+                    s.y = Math.random() * height;
+                }
+            });
+
+            if (gameState !== 'PLAYING') return;
+
+            const profile = speedProfiles[settings.speedPreset];
+            const currentScroll = shieldTimer > 0 ? profile.baseScroll * 1.38 : profile.baseScroll;
+
+            if (shieldTimer > 0) {
+                shieldTimer = Math.max(0, shieldTimer - dt);
+                shieldIndicator.classList.remove('hidden');
+                shieldTimeText.textContent = `${shieldTimer.toFixed(1)}s`;
+                shieldProgressBar.style.width = `${(shieldTimer / SHIELD_MAX) * 100}%`;
+            } else {
+                shieldIndicator.classList.add('hidden');
+            }
+
+            if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+            if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+
+            // Hareket Vektörü Hesaplama (Tüm Giriş Yöntemleri Birlikte Uyumlu)
+            let inputX = 0;
+            let inputY = 0;
+
+            if (keys.ArrowUp || keys.w) inputY -= 1;
+            if (keys.ArrowDown || keys.s) inputY += 1;
+            if (keys.ArrowLeft || keys.a) inputX -= 1;
+            if (keys.ArrowRight || keys.d) inputX += 1;
+
+            if (inputX !== 0 || inputY !== 0) {
+                const len = Math.hypot(inputX, inputY);
+                inputX /= len;
+                inputY /= len;
+                waypointTarget = null;
+            } else if (settings.controlMode === 'floating' && floatingJoy) {
+                inputX = floatingJoy.dx;
+                inputY = floatingJoy.dy;
+            } else if (settings.controlMode === 'fixed' && fixedJoy.active) {
+                inputX = fixedJoy.dx;
+                inputY = fixedJoy.dy;
+            } else if (settings.controlMode === 'waypoint' && waypointTarget) {
+                // Eğer bir veri düğümüne kilitlendiyse onun güncel konumunu takip et
+                if (waypointTarget.lockedBeaconId) {
+                    const locked = beacons.find(b => b.id === waypointTarget.lockedBeaconId);
+                    if (locked) {
+                        waypointTarget.x = locked.x;
+                        waypointTarget.y = locked.y;
+                    } else {
+                        waypointTarget = null;
+                    }
+                }
+                if (waypointTarget) {
+                    const dx = waypointTarget.x - ship.x;
+                    const dy = waypointTarget.y - ship.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 10) {
+                        const ease = Math.min(1, dist / 65);
+                        inputX = (dx / dist) * ease;
+                        inputY = (dy / dist) * ease;
+                    } else {
+                        if (!waypointTarget.lockedBeaconId) waypointTarget = null;
+                    }
+                }
+            }
+
+            // Akıcı ivmelenme (modern uzay fiziği hissi)
+            const targetVx = inputX * profile.shipSpeed;
+            const targetVy = inputY * profile.shipSpeed;
+            const accel = 1 - Math.exp(-11 * dt);
+            ship.vx += (targetVx - ship.vx) * accel;
+            ship.vy += (targetVy - ship.vy) * accel;
+
+            ship.x += ship.vx * dt;
+            ship.y += ship.vy * dt;
+
+            // Gövde eğim ve yalpa açısı
+            const desiredAngle = Math.max(-0.26, Math.min(0.26, ship.vy / 1150));
+            ship.angle += (desiredAngle - ship.angle) * (1 - Math.exp(-10 * dt));
+            ship.bank += ((ship.vy / profile.shipSpeed) - ship.bank) * (1 - Math.exp(-8 * dt));
+
+            // Ekran sınırları
+            ship.x = Math.max(52, Math.min(width - 62, ship.x));
+            ship.y = Math.max(76, Math.min(height - 54, ship.y));
+
+            // İyon izi
+            trailPoints.push({ x: ship.x - 36, y: ship.y, life: 0.45 });
+            for (let i = trailPoints.length - 1; i >= 0; i--) {
+                trailPoints[i].x -= currentScroll * 0.9 * dt;
+                trailPoints[i].life -= dt * 1.4;
+                if (trailPoints[i].life <= 0) trailPoints.splice(i, 1);
+            }
+
+            // Nesne Üretimleri
+            beaconTimer -= dt;
+            if (beaconTimer <= 0) {
+                const candidateY = 100 + Math.random() * (height - 200);
+                beacons.push({
+                    id: nextBeaconId++,
+                    x: width + 80,
+                    y: candidateY,
+                    phase: Math.random() * Math.PI * 2
+                });
+                beaconTimer = profile.beaconRate + Math.random() * 1.6;
+            }
+
+            shardTimer -= dt;
+            if (shardTimer <= 0) {
+                shards.push({
+                    x: width + 50,
+                    y: 86 + Math.random() * (height - 172),
+                    phase: Math.random() * Math.PI * 2
+                });
+                shardTimer = 1.4 + Math.random() * 1.4;
+            }
+
+            asteroidTimer -= dt;
+            if (asteroidTimer <= 0) {
+                const ast = createAsteroid();
+                // Veri düğümünün tam üstüne binmesin
+                const tooClose = beacons.some(b => Math.hypot(b.x - ast.x, b.y - ast.y) < 110);
+                if (!tooClose) {
+                    asteroids.push(ast);
+                }
+                asteroidTimer = profile.asteroidRate * (0.75 + Math.random() * 0.55);
+            }
+
+            // Veri Düğümleri (Soru İstasyonları) Güncelleme
+            for (let i = beacons.length - 1; i >= 0; i--) {
+                const b = beacons[i];
+                b.x -= currentScroll * 0.82 * dt;
+                b.phase += dt * 2.2;
+                if (Math.hypot(ship.x - b.x, ship.y - b.y) < 50) {
+                    beacons.splice(i, 1);
+                    triggerQuiz();
+                    return;
+                }
+                if (b.x < -100) beacons.splice(i, 1);
+            }
+
+            // Enerji Kristalleri
+            for (let i = shards.length - 1; i >= 0; i--) {
+                const sh = shards[i];
+                sh.x -= currentScroll * 0.96 * dt;
+                sh.phase += dt * 3;
+                if (Math.hypot(ship.x - sh.x, ship.y - sh.y) < 38) {
+                    shards.splice(i, 1);
+                    score += 25;
+                    sound.collectShard();
+                    spawnBurst(sh.x, sh.y, '#38bdf8', 10, 120);
+                    addFloatingText(sh.x, sh.y - 20, '+25', '#7dd3fc');
+                    updateHUD();
+                    continue;
+                }
+                if (sh.x < -60) shards.splice(i, 1);
+            }
+
+            // Asteroitler
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                const a = asteroids[i];
+                a.x -= currentScroll * a.speedMult * dt;
+                a.angle += a.rotSpeed * dt;
+                if (Math.hypot(ship.x - a.x, ship.y - a.y) < a.radius + 17) {
+                    if (shieldTimer > 0) {
+                        asteroids.splice(i, 1);
+                        score += 40;
+                        sound.shieldBreak();
+                        spawnBurst(a.x, a.y, '#94a3b8', 18, 220);
+                        spawnBurst(a.x, a.y, '#38bdf8', 12, 160);
+                        addFloatingText(a.x, a.y - 22, '+40', '#38bdf8');
+                        updateHUD();
+                        continue;
+                    } else if (invulnTimer <= 0) {
+                        asteroids.splice(i, 1);
+                        lives = Math.max(0, lives - 1);
+                        invulnTimer = 1.65;
+                        screenShake = 11;
+                        sound.impact();
+                        spawnBurst(ship.x, ship.y, '#f43f5e', 20, 190);
+                        addFloatingText(ship.x, ship.y - 26, '-1 BÜTÜNLÜK', '#fb7185');
+                        updateHUD();
+                        if (lives <= 0) {
+                            endGame(false);
+                            return;
+                        }
+                    }
+                }
+                if (a.x < -100) asteroids.splice(i, 1);
+            }
+
+            // Parçacıklar & Uçan Yazılar
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.96;
+                p.vy *= 0.96;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 38 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 12. GERÇEKÇİ MODERN UZAY ÇİZİM MOTORU
+        // ------------------------------------------------------------
+        function drawBackdrop(time) {
+            // Derin uzay gradyanı (obsidiyen - gece mavisi)
+            const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+            bgGrad.addColorStop(0, '#04060A');
+            bgGrad.addColorStop(0.55, '#070B13');
+            bgGrad.addColorStop(1, '#0C1220');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Çok hafif kozmik sis / nebula dokusu
+            dustHaze.forEach(d => {
+                const g = ctx.createRadialGradient(d.x, d.y, 10, d.x, d.y, d.r);
+                g.addColorStop(0, d.color);
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Uzak gezegen ufku (Atmosferik saçılma / Terminator çizgisi)
+            const px = width * 0.88;
+            const py = height + Math.min(width, height) * 0.56;
+            const pr = Math.min(width, height) * 0.84;
+
+            ctx.save();
+            // İnce mavi atmosfer halosu
+            const atm = ctx.createRadialGradient(px, py, pr - 6, px, py, pr + 62);
+            atm.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+            atm.addColorStop(0.32, 'rgba(14, 165, 233, 0.12)');
+            atm.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = atm;
+            ctx.beginPath();
+            ctx.arc(px, py, pr + 62, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Gezegen gövdesi
+            const planetGrad = ctx.createRadialGradient(px - pr * 0.38, py - pr * 0.72, pr * 0.08, px, py, pr);
+            planetGrad.addColorStop(0, '#1e3a5f');
+            planetGrad.addColorStop(0.28, '#0b182d');
+            planetGrad.addColorStop(0.75, '#04070d');
+            planetGrad.addColorStop(1, '#020408');
+            ctx.fillStyle = planetGrad;
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.fill();
+
+            // İnce aydınlık kenar çizgisi
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(px, py, pr, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+            ctx.restore();
+
+            // İnce taktik yörünge koordinat ızgarası (çok sade)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.022)';
+            ctx.lineWidth = 1;
+            const gridSize = 110;
+            for (let gx = 0; gx < width; gx += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, height);
+                ctx.stroke();
+            }
+            for (let gy = 0; gy < height; gy += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(width, gy);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Parallax Yıldız Katmanı (Kalkan aktifken hafif warp çizgisi)
+            starsBg.forEach(s => {
+                const twinkle = 0.65 + 0.35 * Math.sin(time * 0.002 + s.phase);
+                ctx.save();
+                ctx.globalAlpha = s.alpha * twinkle;
+                ctx.fillStyle = s.color;
+                if (gameState === 'PLAYING' && shieldTimer > 0 && s.speed > 25) {
+                    ctx.strokeStyle = s.color;
+                    ctx.lineWidth = s.r * 0.9;
+                    ctx.beginPath();
+                    ctx.moveTo(s.x, s.y);
+                    ctx.lineTo(s.x + 18, s.y);
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+        }
+
+        function drawBeacon(b, time) {
+            const floatY = b.y + Math.sin(b.phase) * 6;
+            ctx.save();
+            ctx.translate(b.x, floatY);
+
+            // Yumuşak radar yayılım halkası
+            const ping = (time * 0.0009 + b.id * 0.37) % 1;
+            ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - ping) * 0.35})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 26 + ping * 36, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Yumuşak ambient ışık
+            const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+            glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+            glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, 44, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Dönen hassas hedefleme kadranı
+            ctx.save();
+            ctx.rotate(time * 0.0008 + b.id);
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.arc(0, 0, 31, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // Altıgen veri kapsülü
+            ctx.fillStyle = 'rgba(8, 14, 26, 0.92)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const ang = (Math.PI / 3) * i - Math.PI / 2;
+                const px = Math.cos(ang) * 21;
+                const py = Math.sin(ang) * 21;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Keskin '?' simgesi
+            ctx.fillStyle = '#e0f2fe';
+            ctx.font = '700 20px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', 0, 1);
+
+            // Alt teknik etiket
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.85)';
+            ctx.font = '500 9px "JetBrains Mono", monospace';
+            ctx.fillText('VERİ', 0, 42);
+
+            // Kilitli hedef göstergesi
+            if (waypointTarget && waypointTarget.lockedBeaconId === b.id) {
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.8;
+                const r = 38;
+                const c = 8;
+                [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx, sy]) => {
+                    ctx.beginPath();
+                    ctx.moveTo(sx * r, sy * (r - c));
+                    ctx.lineTo(sx * r, sy * r);
+                    ctx.lineTo(sx * (r - c), sy * r);
+                    ctx.stroke();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        function drawShard(sh) {
+            ctx.save();
+            ctx.translate(sh.x, sh.y + Math.sin(sh.phase) * 4);
+
+            const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 18);
+            glow.addColorStop(0, 'rgba(125, 211, 252, 0.5)');
+            glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(0, -10);
+            ctx.lineTo(7, 0);
+            ctx.lineTo(0, 10);
+            ctx.lineTo(-7, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawAsteroid(a) {
+            ctx.save();
+            ctx.translate(a.x, a.y);
+            ctx.rotate(a.angle);
+
+            const r = a.radius;
+            const g = ctx.createLinearGradient(-r, -r, r, r);
+            g.addColorStop(0, '#64748b');
+            g.addColorStop(0.42, '#334155');
+            g.addColorStop(1, '#0f172a');
+
+            ctx.fillStyle = g;
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 1.2;
+
+            ctx.beginPath();
+            a.verts.forEach((v, i) => {
+                const vx = Math.cos(v.a) * r * v.d;
+                const vy = Math.sin(v.a) * r * v.d;
+                if (i === 0) ctx.moveTo(vx, vy);
+                else ctx.lineTo(vx, vy);
+            });
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Kraterler
+            a.craters.forEach(c => {
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.48)';
+                ctx.beginPath();
+                ctx.arc(c.x * r, c.y * r, c.r * r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+                ctx.lineWidth = 0.8;
+                ctx.stroke();
+            });
+
+            ctx.restore();
+        }
+
+        function drawShip(time) {
+            // İyon izi (ince sleek çizgi)
+            if (trailPoints.length > 1) {
+                ctx.save();
+                for (let i = 1; i < trailPoints.length; i++) {
+                    const p0 = trailPoints[i - 1];
+                    const p1 = trailPoints[i];
+                    ctx.strokeStyle = shieldTimer > 0
+                        ? `rgba(56, 189, 248, ${Math.max(0, p1.life * 0.7)})`
+                        : `rgba(148, 163, 184, ${Math.max(0, p1.life * 0.38)})`;
+                    ctx.lineWidth = Math.max(0.5, p1.life * 5);
+                    ctx.beginPath();
+                    ctx.moveTo(p0.x, p0.y);
+                    ctx.lineTo(p1.x, p1.y);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(ship.x, ship.y);
+            ctx.rotate(ship.angle);
+
+            if (invulnTimer > 0 && Math.floor(time / 90) % 2 === 0) {
+                ctx.globalAlpha = 0.38;
+            }
+
+            // Saptırıcı Kalkan (Altıgen ağ dokulu)
+            if (shieldTimer > 0) {
+                ctx.save();
+                const sGrad = ctx.createRadialGradient(0, 0, 22, 0, 0, 52);
+                sGrad.addColorStop(0, 'rgba(56, 189, 248, 0.02)');
+                sGrad.addColorStop(0.85, 'rgba(56, 189, 248, 0.18)');
+                sGrad.addColorStop(1, 'rgba(56, 189, 248, 0.55)');
+                ctx.fillStyle = sGrad;
+                ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(0, 0, 50 + Math.sin(time * 0.014) * 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // İtici alevi (Mavi iyon plazma)
+            ship.thrusterPhase += 0.5;
+            const flameLen = (shieldTimer > 0 ? 34 : 20) + Math.sin(ship.thrusterPhase) * 6 + Math.hypot(ship.vx, ship.vy) * 0.03;
+            const fg = ctx.createLinearGradient(-32, 0, -32 - flameLen, 0);
+            fg.addColorStop(0, '#f8fafc');
+            fg.addColorStop(0.28, '#38bdf8');
+            fg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.moveTo(-30, -5.5);
+            ctx.lineTo(-30 - flameLen, -3.5);
+            ctx.lineTo(-30, -1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(-30, 1);
+            ctx.lineTo(-30 - flameLen, 3.5);
+            ctx.lineTo(-30, 5.5);
+            ctx.closePath();
+            ctx.fill();
+
+            // Arka Delta Kanatlar (Dikey hıza göre hafif perspektif)
+            const wingSpread = 22 - Math.abs(ship.bank) * 4;
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-8, -7);
+            ctx.lineTo(-30, -wingSpread);
+            ctx.lineTo(-22, -wingSpread);
+            ctx.lineTo(10, -7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-8, 7);
+            ctx.lineTo(-30, wingSpread);
+            ctx.lineTo(-22, wingSpread);
+            ctx.lineTo(10, 7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Ana Titanyum Gövde
+            const hull = ctx.createLinearGradient(0, -11, 0, 11);
+            hull.addColorStop(0, '#e2e8f0');
+            hull.addColorStop(0.45, '#94a3b8');
+            hull.addColorStop(1, '#334155');
+            ctx.fillStyle = hull;
+            ctx.beginPath();
+            ctx.moveTo(42, 0);
+            ctx.lineTo(14, -10);
+            ctx.lineTo(-28, -9);
+            ctx.lineTo(-34, -5);
+            ctx.lineTo(-34, 5);
+            ctx.lineTo(-28, 9);
+            ctx.lineTo(14, 10);
+            ctx.closePath();
+            ctx.fill();
+
+            // Gövde panel çizgileri
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(12, -9);
+            ctx.lineTo(12, 9);
+            ctx.moveTo(-14, -9);
+            ctx.lineTo(-14, 9);
+            ctx.stroke();
+
+            // Burun sensör ucu
+            ctx.fillStyle = '#0ea5e9';
+            ctx.beginPath();
+            ctx.moveTo(42, 0);
+            ctx.lineTo(31, -3.2);
+            ctx.lineTo(31, 3.2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Karartılmış cam kokpit
+            const glass = ctx.createLinearGradient(0, -6, 18, 4);
+            glass.addColorStop(0, '#38bdf8');
+            glass.addColorStop(0.55, '#075985');
+            glass.addColorStop(1, '#082f49');
+            ctx.fillStyle = glass;
+            ctx.beginPath();
+            ctx.ellipse(9, 0, 12, 4.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.beginPath();
+            ctx.ellipse(11, -1.6, 5.5, 1.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Minimal navigasyon ışığı
+            if (Math.floor(time / 400) % 2 === 0) {
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(-26, -wingSpread + 1, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.arc(-26, wingSpread - 1, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawControlOverlays(time) {
+            if (gameState !== 'PLAYING') return;
+
+            // Otopilot Hedef Yörüngesi ve Nişangahı
+            if (settings.controlMode === 'waypoint' && waypointTarget && !waypointTarget.lockedBeaconId) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.lineWidth = 1.3;
+                ctx.setLineDash([6, 6]);
+                ctx.beginPath();
+                ctx.moveTo(ship.x, ship.y);
+                ctx.lineTo(waypointTarget.x, waypointTarget.y);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+                ctx.translate(waypointTarget.x, waypointTarget.y);
+                ctx.rotate(time * 0.002);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, 14, 0, Math.PI * 2);
+                ctx.stroke();
+                for (let i = 0; i < 4; i++) {
+                    const a = i * (Math.PI / 2);
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+                    ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Yüzen Sanal Kumanda (Parmak/Kalem nereye konursa orada belirir!)
+            if (settings.controlMode === 'floating' && floatingJoy) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(floatingJoy.ox, floatingJoy.oy, 58, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                ctx.beginPath();
+                ctx.moveTo(floatingJoy.ox, floatingJoy.oy);
+                ctx.lineTo(floatingJoy.cx, floatingJoy.cy);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+                ctx.beginPath();
+                ctx.arc(floatingJoy.cx, floatingJoy.cy, 22, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function draw(time) {
+            ctx.save();
+            if (screenShake > 0) {
+                ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+            }
+
+            drawBackdrop(time);
+
+            if (gameState !== 'AUTH') {
+                shards.forEach(sh => drawShard(sh));
+                beacons.forEach(b => drawBeacon(b, time));
+                asteroids.forEach(a => drawAsteroid(a));
+            }
+
+            if (gameState === 'PLAYING' || gameState === 'QUIZ' || gameState === 'PAUSED') {
+                drawControlOverlays(time);
+                drawShip(time);
+            } else if (gameState === 'BRIEFING') {
+                // Brifingde dekoratif süzülen gemi önizlemesi
+                ship.x = width * 0.14;
+                ship.y = height * 0.5 + Math.sin(time * 0.0018) * 14;
+                ship.angle = Math.cos(time * 0.0018) * 0.05;
+                drawShip(time);
+            }
+
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = '600 13px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function loop(time) {
+            const dt = Math.min((time - lastTime) / 1000, 0.05);
+            lastTime = time;
+            update(dt);
+            draw(time);
+            requestAnimationFrame(loop);
+        }
+
+        // ------------------------------------------------------------
+        // 13. OLAY DİNLEYİCİLERİ (GİRİŞ, AYARLAR, KLAVYE, AKILLI TAHTA)
+        // ------------------------------------------------------------
+
+        // Auth Sekme Değişimi
+        const tabLogin = document.getElementById('tabLogin');
+        const tabRegister = document.getElementById('tabRegister');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const authError = document.getElementById('authError');
+        const authErrorText = document.getElementById('authErrorText');
+
+        function showAuthError(msg) {
+            authErrorText.textContent = msg;
+            authError.classList.remove('hidden');
+        }
+        function clearAuthError() {
+            authError.classList.add('hidden');
+        }
+
+        tabLogin.addEventListener('click', () => {
+            sound.init(); sound.click();
+            clearAuthError();
+            loginForm.classList.remove('hidden');
+            registerForm.classList.add('hidden');
+            tabLogin.className = 'flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold tracking-wide transition bg-white text-slate-950 shadow-sm cursor-pointer';
+            tabRegister.className = 'flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold tracking-wide transition text-slate-400 hover:text-white cursor-pointer';
+        });
+
+        tabRegister.addEventListener('click', () => {
+            sound.init(); sound.click();
+            clearAuthError();
+            registerForm.classList.remove('hidden');
+            loginForm.classList.add('hidden');
+            tabRegister.className = 'flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold tracking-wide transition bg-white text-slate-950 shadow-sm cursor-pointer';
+            tabLogin.className = 'flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold tracking-wide transition text-slate-400 hover:text-white cursor-pointer';
+        });
+
+        document.getElementById('toggleLoginPw').addEventListener('click', () => {
+            const pw = document.getElementById('loginPassword');
+            pw.type = pw.type === 'password' ? 'text' : 'password';
+        });
+
+        document.getElementById('fillDemoBtn').addEventListener('click', () => {
+            document.getElementById('loginUsername').value = 'pilot';
+            document.getElementById('loginPassword').value = '1234';
+            clearAuthError();
+        });
+
+        loginForm.addEventListener('submit', e => {
+            e.preventDefault();
+            sound.init();
+            const res = authStore.login(
+                document.getElementById('loginUsername').value,
+                document.getElementById('loginPassword').value
+            );
+            if (!res.ok) {
+                sound.wrong();
+                showAuthError(res.msg);
+                return;
+            }
+            sound.correct();
+            clearAuthError();
+            authScreen.classList.add('hidden');
+            populateBriefing();
+            briefingScreen.classList.remove('hidden');
+            gameState = 'BRIEFING';
+            showToast(`Hoş geldiniz, ${res.user.name}.`, 'success');
+        });
+
+        registerForm.addEventListener('submit', e => {
+            e.preventDefault();
+            sound.init();
+            const res = authStore.register(
+                document.getElementById('regName').value,
+                document.getElementById('regClass').value,
+                document.getElementById('regUsername').value,
+                document.getElementById('regPassword').value,
+                document.getElementById('regPassword2').value
+            );
+            if (!res.ok) {
+                sound.wrong();
+                showAuthError(res.msg);
+                return;
+            }
+            sound.correct();
+            clearAuthError();
+            authScreen.classList.add('hidden');
+            populateBriefing();
+            briefingScreen.classList.remove('hidden');
+            gameState = 'BRIEFING';
+            showToast(`Pilot kaydı oluşturuldu: ${res.user.name}`, 'success');
+        });
+
+        document.getElementById('guestBtn').addEventListener('click', () => {
+            sound.init(); sound.click();
+            authStore.loginGuest();
+            clearAuthError();
+            authScreen.classList.add('hidden');
+            populateBriefing();
+            briefingScreen.classList.remove('hidden');
+            gameState = 'BRIEFING';
+            showToast('Misafir oturumu başlatıldı.', 'info');
+        });
+
+        // Kontrol Modu / Konum / Hız Seçimleri
+        document.querySelectorAll('.ctrl-mode-btn, .pause-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sound.init(); sound.click();
+                settings.controlMode = btn.dataset.mode;
+                waypointTarget = null;
+                floatingJoy = null;
+                syncSettingsUI();
+            });
+        });
+
+        document.querySelectorAll('.side-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sound.init(); sound.click();
+                settings.joystickSide = btn.dataset.side;
+                syncSettingsUI();
+            });
+        });
+
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sound.init(); sound.click();
+                settings.speedPreset = btn.dataset.speed;
+                syncSettingsUI();
+            });
+        });
+
+        document.getElementById('swapSideBtn').addEventListener('click', () => {
+            sound.init(); sound.click();
+            settings.joystickSide = settings.joystickSide === 'left' ? 'right' : 'left';
+            syncSettingsUI();
+        });
+
+        // HUD Hızlı Mod Değişimi
+        document.getElementById('quickModeBtn').addEventListener('click', () => {
+            sound.init(); sound.click();
+            const order = ['waypoint', 'floating', 'fixed'];
+            const idx = (order.indexOf(settings.controlMode) + 1) % order.length;
+            settings.controlMode = order[idx];
+            waypointTarget = null;
+            floatingJoy = null;
+            syncSettingsUI();
+            const names = { waypoint: 'Hedef Takibi (Tıkla/İlerle)', floating: 'Yüzen Kumanda', fixed: 'Sabit Joystick' };
+            showToast(`Kontrol: ${names[settings.controlMode]}`, 'info');
+        });
+
+        // Ana Butonlar
+        document.getElementById('launchBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+        document.getElementById('pauseRestartBtn').addEventListener('click', startGame);
+        document.getElementById('pauseBtn').addEventListener('click', pauseGame);
+        document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+        document.getElementById('pauseBriefingBtn').addEventListener('click', returnToBriefing);
+        document.getElementById('endBriefingBtn').addEventListener('click', returnToBriefing);
+        document.getElementById('logoutBtn').addEventListener('click', performLogout);
+        document.getElementById('endSwitchPilotBtn').addEventListener('click', performLogout);
+        document.getElementById('continueBtn').addEventListener('click', closeQuizAndContinue);
+
+        // Sıralama Modalı
+        document.getElementById('openLeaderboardBtn').addEventListener('click', () => {
+            sound.init(); sound.click();
+            renderLeaderboard();
+            leaderboardModal.classList.remove('hidden');
+        });
+        document.getElementById('closeLeaderboardBtn').addEventListener('click', () => {
+            sound.click();
+            leaderboardModal.classList.add('hidden');
+        });
+
+        // Tam Ekran
+        const toggleFullscreen = () => {
+            sound.init(); sound.click();
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        };
+        document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
+        document.getElementById('briefFullscreenBtn').addEventListener('click', toggleFullscreen);
+
+        // Ses Aç/Kapat
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            sound.init();
+            const muted = sound.toggleMute();
+            document.getElementById('soundIconOn').classList.toggle('hidden', muted);
+            document.getElementById('soundIconOff').classList.toggle('hidden', !muted);
+        });
+
+        // Klavye Kontrolleri (Masaüstü + Soru Kısayolları)
+        window.addEventListener('keydown', e => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            if (gameState === 'PLAYING') {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+                    e.preventDefault();
+                }
+                if (e.key in keys) keys[e.key] = true;
+                const low = e.key.toLowerCase();
+                if (low in keys) keys[low] = true;
+                if (low === 'p' || e.key === 'Escape') pauseGame();
+            } else if (gameState === 'PAUSED') {
+                if (e.key.toLowerCase() === 'p' || e.key === 'Escape' || e.key === 'Enter') resumeGame();
+            } else if (gameState === 'QUIZ' && activeQuestionRef) {
+                if (!activeQuestionRef.answered) {
+                    const map = { '1': 0, '2': 1, '3': 2, '4': 3, 'a': 0, 'b': 1, 'c': 2, 'd': 3 };
+                    const key = e.key.toLowerCase();
+                    if (key in map) {
+                        handleAnswer(map[key]);
+                    }
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    closeQuizAndContinue();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            if (e.key in keys) keys[e.key] = false;
+            const low = e.key.toLowerCase();
+            if (low in keys) keys[low] = false;
+        });
+
+        // CANVAS POINTER OLAYLARI (Akıllı Tahta: Hedef Takibi & Yüzen Kumanda)
+        canvas.addEventListener('pointerdown', e => {
+            if (gameState !== 'PLAYING') return;
+            sound.init();
+
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            if (settings.controlMode === 'waypoint') {
+                // Bir soru düğümüne yakın dokunulduysa ona kilitlen!
+                const lockedBeacon = beacons.find(b => Math.hypot(b.x - px, b.y - py) < 58);
+                if (lockedBeacon) {
+                    waypointTarget = { x: lockedBeacon.x, y: lockedBeacon.y, lockedBeaconId: lockedBeacon.id };
+                } else {
+                    waypointTarget = { x: px, y: py, lockedBeaconId: null };
+                }
+                canvas.setPointerCapture(e.pointerId);
+            } else if (settings.controlMode === 'floating') {
+                floatingJoy = {
+                    pointerId: e.pointerId,
+                    ox: px, oy: py,
+                    cx: px, cy: py,
+                    dx: 0, dy: 0
+                };
+                canvas.setPointerCapture(e.pointerId);
+            }
+        });
+
+        canvas.addEventListener('pointermove', e => {
+            if (gameState !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            if (settings.controlMode === 'waypoint' && e.buttons > 0 && waypointTarget && !waypointTarget.lockedBeaconId) {
+                waypointTarget.x = px;
+                waypointTarget.y = py;
+            } else if (settings.controlMode === 'floating' && floatingJoy && floatingJoy.pointerId === e.pointerId) {
+                const rawDx = px - floatingJoy.ox;
+                const rawDy = py - floatingJoy.oy;
+                const maxR = 58;
+                const dist = Math.hypot(rawDx, rawDy);
+                const clamped = Math.min(dist, maxR);
+                const angle = Math.atan2(rawDy, rawDx);
+
+                floatingJoy.cx = floatingJoy.ox + Math.cos(angle) * clamped;
+                floatingJoy.cy = floatingJoy.oy + Math.sin(angle) * clamped;
+
+                if (dist > 8) {
+                    floatingJoy.dx = Math.cos(angle) * (clamped / maxR);
+                    floatingJoy.dy = Math.sin(angle) * (clamped / maxR);
+                } else {
+                    floatingJoy.dx = 0;
+                    floatingJoy.dy = 0;
+                }
+            }
+        });
+
+        const releaseCanvasPointer = e => {
+            if (settings.controlMode === 'floating' && floatingJoy && floatingJoy.pointerId === e.pointerId) {
+                floatingJoy = null;
+            }
+        };
+        canvas.addEventListener('pointerup', releaseCanvasPointer);
+        canvas.addEventListener('pointercancel', releaseCanvasPointer);
+
+        // SABİT TEK EL JOYSTICK OLAYLARI
+        function updateFixedKnob(clientX, clientY) {
+            const rect = fixedJoystickBase.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const rawDx = clientX - cx;
+            const rawDy = clientY - cy;
+            const maxR = rect.width * 0.34;
+            const dist = Math.hypot(rawDx, rawDy);
+            const clamped = Math.min(dist, maxR);
+            const angle = Math.atan2(rawDy, rawDx);
+
+            const tx = Math.cos(angle) * clamped;
+            const ty = Math.sin(angle) * clamped;
+            fixedJoystickKnob.style.transform = `translate(${tx}px, ${ty}px)`;
+
+            if (dist > 6) {
+                fixedJoy.dx = Math.cos(angle) * (clamped / maxR);
+                fixedJoy.dy = Math.sin(angle) * (clamped / maxR);
+            } else {
+                fixedJoy.dx = 0;
+                fixedJoy.dy = 0;
+            }
+        }
+
+        fixedJoystickBase.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            sound.init();
+            fixedJoy.active = true;
+            fixedJoy.pointerId = e.pointerId;
+            fixedJoystickBase.setPointerCapture(e.pointerId);
+            updateFixedKnob(e.clientX, e.clientY);
+        });
+
+        fixedJoystickBase.addEventListener('pointermove', e => {
+            if (!fixedJoy.active || fixedJoy.pointerId !== e.pointerId) return;
+            e.preventDefault();
+            updateFixedKnob(e.clientX, e.clientY);
+        });
+
+        const releaseFixedJoy = e => {
+            if (!fixedJoy.active || fixedJoy.pointerId !== e.pointerId) return;
+            fixedJoy.active = false;
+            fixedJoy.pointerId = null;
+            fixedJoy.dx = 0;
+            fixedJoy.dy = 0;
+            fixedJoystickKnob.style.transform = 'translate(0px, 0px)';
+        };
+        fixedJoystickBase.addEventListener('pointerup', releaseFixedJoy);
+        fixedJoystickBase.addEventListener('pointercancel', releaseFixedJoy);
+
+        // Başlangıç Motoru
+        function boot() {
+            resize();
+            syncSettingsUI();
+            lastTime = performance.now();
+            requestAnimationFrame(loop);
+        }
+
+        if (document.readyState === 'complete') {
+            boot();
+        } else {
+            window.addEventListener('load', boot);
+        }
+    </script>
+</body>
+</html>
